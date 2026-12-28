@@ -68,26 +68,28 @@ class TrackingBoard:
         phase = status.get('state')
         target = status.get('target')
         navigating = phase in ('tracking', 'settling')
-        if navigating and (
+        new_goal = navigating and (
             target != self.status.get('target')
             or self.status.get('state') not in ('tracking', 'settling')
-        ):
+        )
+        if new_goal:
             self.route.clear()
             self.last_waypoint = None
         self.status = status
         self.target.visible = self.connected and navigating and target is not None
         if not self.target.visible:
             self.last_waypoint = None
-            return
+            return new_goal
 
         self.target.position = (*target, 0.13)
         point = (*self.position, 0.045)
         if self.last_waypoint is not None:
             previous = self.last_waypoint
             if hypot(point[0] - previous[0], point[1] - previous[1]) < 0.06:
-                return
+                return new_goal
             self.route.append(previous, point)
         self.last_waypoint = point
+        return new_goal
 
     def response(self, path, snapshot=None):
         if path == '/api/tracking':
@@ -102,6 +104,7 @@ class TrackingBoard:
             )
         if path in ('/mission', '/mission/'):
             return web.FileResponse(ASSETS / 'index.html')
-        if path in ('/mission-assets/mission.css', '/mission-assets/mission.js'):
+        if path in ('/mission-assets/mission.css', '/mission-assets/mission.js',
+                    '/mission-assets/prediction.js'):
             return web.FileResponse(ASSETS / path.rsplit('/', 1)[1])
         return None

@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>A1 Small House · 목표점 주행</title>
   <link rel="stylesheet" href="/mission-assets/mission.css">
+  <script src="/mission-assets/prediction.js" defer></script>
   <script src="/mission-assets/mission.js" defer></script>
 </head>
 <body>
@@ -26,8 +27,8 @@
           <div><span>목표 XY</span><b id="target">—</b></div>
         </div>
         <div class="viewport">
-          <iframe id="viewer" src="/?map=1" title="A1 가정환경 3D 주행 화면" aria-describedby="directions"></iframe>
-          <p id="action-feedback" role="status"></p>
+          <iframe id="viewer" style="visibility:hidden" data-view="/?map=1" title="A1 가정환경 3D 주행 화면" aria-describedby="directions"></iframe>
+          <p id="action-feedback" role="status">simulation-server 연결 대기 중</p>
         </div>
         <div id="directions">
           <p>빈 바닥을 <span class="touch">탭하면</span><span class="mouse">클릭하면</span> 이동하고, 다른 곳을 <span class="touch">탭하면</span><span class="mouse">클릭하면</span> 목표가 바뀝니다.</p>
@@ -41,8 +42,36 @@
           <button type="button" data-preset="lidar">LiDAR</button>
           <button type="button" data-preset="amcl">AMCL</button>
           <button type="button" data-preset="plan" title="전역 비용지도와 A* 경로">경로</button>
-          <button type="button" data-preset="mppi" title="지역 비용지도와 A* 경로, MPPI 궤적">제어</button>
+          <button type="button" data-preset="mppi" title="지역 비용지도와 A* 경로, MPPI 궤적">MPPI</button>
         </fieldset>
+        <section id="prediction" aria-label="MPPI 예측 궤적" hidden>
+          <div class="prediction-head">
+            <h3>MPPI 예측</h3>
+            <span id="sample-status" role="status">대기</span>
+            <button type="button" id="expand-plot" aria-pressed="false">확대</button>
+          </div>
+          <div class="scope">
+            <canvas id="rollouts" role="img" aria-label="A1 전방 기준으로 표시한 MPPI 후보와 최적 궤적"></canvas>
+            <div class="scope-totals"><span id="sample-count"></span><span id="horizon"></span></div>
+            <p id="plot-notice">주행을 시작하면 예측 궤적이 표시됩니다.</p>
+          </div>
+          <div class="plot-key">
+            <span class="paths">후보</span><span class="best">최적 궤적</span>
+            <span id="ref-key">A* 경로</span><span class="seconds">1초 간격</span>
+          </div>
+          <div class="prediction-metrics">
+            <div>예측 이동 거리<b id="pred-dist">—</b></div>
+            <div>속도 명령<b id="pred-v">—</b></div>
+            <div>각속도 명령<b id="pred-w">—</b></div>
+          </div>
+          <div class="history">
+            <button type="button" id="play-history" disabled>재생</button>
+            <input type="range" id="frame-slider" min="0" max="0" value="0" disabled aria-label="MPPI 기록 탐색">
+            <output id="frame-age" for="frame-slider">—</output>
+            <button type="button" id="follow-live" aria-pressed="true" disabled>자동</button>
+          </div>
+          <p id="history-note">기록 재생은 시뮬레이션 주행에 영향을 주지 않습니다.</p>
+        </section>
         <div id="layer-legend" aria-label="표시 항목 색상"></div>
         <h2>개별 레이어 <small>모든 접속자에게 적용</small></h2>
         <fieldset class="layers" id="layers" aria-label="개별 레이어" disabled>

@@ -77,7 +77,7 @@ class OrbitROS(Viewer):
 
 
 class Orbit:
-    def __init__(self, ros, server, assets, model, telemetry, trace_error=None):
+    def __init__(self, ros, server, assets, model, telemetry, trace_error=None, sampling=None):
         self.ros, self.server = ros, server
         self.telemetry = telemetry
         self.trace_error = trace_error
@@ -92,6 +92,7 @@ class Orbit:
         server.initial_camera.look_at = ORBIT_LOOK_AT
         server.initial_camera.fov = radians(48.0)
         server.gui.main_panel.dock_right()
+        server.gui.main_panel.minimize()
         server.gui.configure_theme(
             dark_mode=True,
             control_width='small',
@@ -142,7 +143,7 @@ class Orbit:
             walls = server.gui.add_checkbox('외벽 보이기', initial_value=False)
         self.board = TrackingBoard(server.scene)
         self.add_navigation()
-        self.overlays = Overlays(server, telemetry)
+        self.overlays = Overlays(server, telemetry, sampling)
 
         def show_body(visible):
             self.links['base_link'].visible = visible
@@ -203,7 +204,9 @@ class Orbit:
             else 'waiting'
             for key, enabled in layers.items()
         }
-        error = self.trace_error if layers['mppi'] else None
+        error = None
+        if layers['mppi']:
+            error = self.trace_error or self.overlays.mppi_warning
         if error:
             state['mppi'] = 'error'
         return {'layers': layers, 'layer_state': state, 'layer_error': error}
@@ -343,7 +346,8 @@ class Orbit:
             link = 'Gazebo 실시간' if live else 'Gazebo 연결 끊김'
             text = f'**{link}** · {phase}  \nA1 ({position[0]:.2f}, {position[1]:.2f}) m'
             set_markdown(self.status, text)
-            self.board.observe(status, position, live)
+            if self.board.observe(status, position, live):
+                self.overlays.history.start_mission(now)
             self.overlays.tick(position if live else None)
             layers = self.overlays.layers
             view = (
@@ -476,6 +480,19 @@ def dashboard(orbit, session):
                 text='3D 화면을 불러올 수 없습니다. 잠시 후 다시 연결하세요.'
             ) from error
 
+    async def predictions(request):
+        try:
+            since = float(request.query.get('since', 0))
+        except ValueError:
+            raise web.HTTPBadRequest()
+        if not np.isfinite(since) or since < 0:
+            raise web.HTTPBadRequest()
+        data = orbit.overlays.history.response(since)
+        result = web.json_response(data, headers={'Cache-Control': 'no-store'})
+        if len(data['frames']) > 1:
+            result.enable_compression()
+        return result
+
     async def command(request):
         try:
             status, data = await asyncio.to_thread(orbit.stop)
@@ -510,6 +527,7 @@ def dashboard(orbit, session):
         return web.json_response(orbit.layer_snapshot())
 
     app = web.Application(middlewares=[local_only], client_max_size=4096)
+    app.router.add_get('/api/mppi', predictions)
     app.router.add_post('/api/tracking/stop', command)
     app.router.add_post('/api/tracking/layers', change_layers)
     app.router.add_get('/{path:.*}', proxy)
@@ -580,11 +598,12 @@ def run_viewer(args):
 def spin_viewer(args, model, ros, telemetry, server):
     traces = MppiTrace(ros)
     trace_error = None
+    sampling = None
 
     async def run():
         task = asyncio.current_task()
         asyncio.get_running_loop().add_signal_handler(SIGTERM, task.cancel)
-        await serve(Orbit(ros, server, args.assets_dir, model, telemetry, trace_error), args.port)
+        await serve(Orbit(ros, server, args.assets_dir, model, telemetry, trace_error, sampling), args.port)
 
     try:
         try:
@@ -595,7 +614,10 @@ def spin_viewer(args, model, ros, telemetry, server):
                 trace_error = (
                     'MPPI 출력이 꺼져 있습니다. 시뮬레이션 시작 시 --mppi-traces를 사용하세요.'
                 )
-        except RuntimeError as error:
+            if not trace_error:
+                sampling = traces.sampling()
+                print(f'MPPI visualizer: {sampling}', flush=True)
+        except (RuntimeError, ValueError) as error:
             trace_error = 'MPPI 진단 설정을 확인할 수 없습니다.'
             print(f'MPPI traces unavailable: {error}', flush=True)
         asyncio.run(run())

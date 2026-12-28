@@ -13,8 +13,23 @@ function xy(point) {
   return point.slice(0, 2).map(v => Math.abs(v) < .005 ? '0.00' : v.toFixed(2)).join(', ') + ' m';
 }
 
+let lostSince=0;
 function paintTracking(data) {
   const online = Boolean(data?.connected);
+  const view = el('viewer');
+  if (!online) {
+    if (!lostSince) lostSince=Date.now();
+    if (Date.now()-lostSince > 8000 && view.hasAttribute('src')) {
+      view.style.visibility='hidden';
+      view.removeAttribute('src');
+    }
+  } else {
+    lostSince=0;
+    if (!view.hasAttribute('src')) {
+      view.style.visibility='visible';
+      view.src=view.dataset.view;
+    }
+  }
   const status = online ? data.status : null;
   const connection = el('connection');
   connection.classList.toggle('live', online && data.ready);
@@ -30,7 +45,7 @@ function paintTracking(data) {
   feedback.classList.toggle('error', !online || failed || Boolean(data?.feedback_error));
   const detail = failed ? status.detail || '주행에 실패했습니다. 다른 목표점을 선택하세요.' : status?.detail;
   const message = data?.feedback_error ? data.feedback : detail || data?.feedback;
-  writeText(feedback, !online ? '연결을 기다리고 있습니다. 로봇 상태를 확인할 수 없습니다.' :
+  writeText(feedback, !online ? 'simulation-server 연결 대기 중 · Gazebo 응답이 오면 Viser가 열립니다.' :
     message || (!data.ready && !status?.busy ? '주행을 준비하고 있습니다.' : ''));
 }
 
@@ -46,7 +61,7 @@ const layerLegend = {
   plan: [['A* 전역 경로', '#2f8cff']],
   costmap: [['전역 비용', 'linear-gradient(90deg,#ffac45,#f24034)']],
   local_costmap: [['지역 비용', 'linear-gradient(90deg,#2ce4d8,#ff417e)']],
-  mppi: [['후보', '#ba77fb'], ['최적 궤적', '#68fa71']],
+  mppi: [],  // The prediction panel has its own legend.
   guard: [['로봇 외곽', '#eff4f7'], ['충돌 감시 개입', '#ff5c43']],
 };
 const stateNames = {live: '표시', waiting: '대기', off: '꺼짐', error: '오류'};
@@ -93,9 +108,10 @@ function paintLayers() {
     writeText(badge, stateNames[state] || '—');
   }
   paintLegend(layers || {});
+  if (ready) prediction.toggle(layers.mppi, error);
   const feedback = el('layer-feedback');
   feedback.classList.toggle('error', Boolean(layerFailure || error));
-  const pathWaiting = states?.plan === 'waiting' || states?.mppi === 'waiting';
+  const pathWaiting = !layers?.mppi && states?.plan === 'waiting';
   const hint = pathWaiting ? '주행 중 경로와 궤적 데이터가 도착하면 표시됩니다.' : '';
   writeText(feedback, !ready ? '시뮬레이터 연결 후 레이어를 선택할 수 있습니다.' :
     changingLayers ? '레이어 변경 중…' : layerFailure || error || hint);
