@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 import hashlib
+import os
 from pathlib import Path
 import subprocess
 import xml.etree.ElementTree as ET
@@ -226,6 +227,10 @@ def house_directory(house_repo=None):
         if actual != HOUSE_REVISION:
             raise ValueError(f'Expected Small House revision {HOUSE_REVISION}, got {actual}')
         return house_repo / HOUSE_PACKAGE
+
+    if custom := os.environ.get('A1_MAP_DIR'):
+        # A locally generated map has no entry in the pinned asset manifest.
+        return Path(custom).resolve(strict=True)
 
     house = HOUSE
     revision, *files = (RESOURCES / 'assets/small_house.sha256').read_text().splitlines()

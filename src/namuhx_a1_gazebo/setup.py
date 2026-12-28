@@ -61,6 +61,14 @@ def small_house_files():
     return data, sorted(resources.items())
 
 
+def track_files():
+    """Install each generated track under share/<package>/tracks/<name>."""
+    return [
+        (os.path.join('share', package_name, folder), files_in(f'{folder}/*'))
+        for folder in sorted(glob('tracks/*/worlds') + glob('tracks/*/maps') + glob('tracks/*/paths'))
+    ]
+
+
 package_files, support_files = small_house_files()
 
 setup(
@@ -70,6 +78,7 @@ setup(
     package_data={package_name: package_files},
     data_files=[
         *support_files,
+        *track_files(),
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),

@@ -1,0 +1,49 @@
+mppi_node:
+  ros__parameters:
+    algorithm: mppi          # mppi, svg_mppi, dial_mpc. launch의 algorithm:=이 우선한다
+
+    # 샘플링 (모든 알고리즘 공통)
+    samples: 1000            # 한 주기에 굴려 보는 궤적의 총 개수. 여러 단계면 나눠 쓴다
+    horizon: 60              # 예측 단계 수. 40 x 0.1초 = 4초 앞
+    dt: 0.03                  # 한 단계의 길이이자 제어 주기 [s]
+    temperature: 0.3         # 낮으면 가장 좋은 샘플에 집중, 높으면 고르게 평균
+    gamma: 0.015             # 제어 비용 (mppi만 사용). 크면 속도를 0 쪽으로 끌어당김
+    std_v: 0.1               # 선속도 노이즈 [m/s]
+    std_w: 0.8               # 각속도 노이즈 [rad/s]
+    seed: 0                  # 같은 값이면 같은 노이즈를 쓴다
+
+    # 속도 제한
+    v_min: -1.0
+    v_max: 1.0
+    w_max: 1.0
+
+    # 비용 가중치
+    weight_path: 20.0        # 중앙선에서 벗어난 거리의 제곱
+    weight_progress: 20.0    # 경로를 따라 나아간 거리 (클수록 앞으로 가려 함)
+    weight_obstacle: 5.0     # 장애물에 가까워지는 정도
+    weight_collision: 1000.0 # 충돌하는 궤적. 여유 거리를 침범하면 그 시간의 비율만큼
+
+    # 로봇과 장애물
+    robot_radius: 0.18       # A1 몸체 반지름 [m]
+    safety_margin: 0.05      # 몸체와 장애물 사이에 꼭 남길 거리 [m]
+    obstacle_range: 0.25     # 이 거리 안에서 장애물 비용이 커지기 시작 [m]
+
+    # SVG-MPPI: 가이드 입자로 mode 하나를 고른 뒤 그 주변에서 MPPI
+    svg_mppi:
+      particles: 4           # 가이드 입자 수
+      iterations: 3          # 입자를 옮기는 횟수
+      gradient_samples: 25   # 입자 하나의 기울기 추정에 쓰는 샘플 수
+      gradient_std: 0.5      # 기울기 추정용 노이즈 (std_v, std_w에 대한 비율)
+      step: 0.5              # 한 번에 옮기는 정도. 1이면 가중 평균까지
+      prior: 0.1             # 입자를 이전 해 쪽으로 당기는 힘
+      pull: 0.9              # MPPI를 고른 mode 쪽으로 당기는 정도. 0이면 유도하지 않음
+      min_std: 0.3           # 자동으로 정하는 노이즈의 범위 (비율)
+      max_std: 1.0
+
+    # DIAL-MPC: 노이즈를 줄여 가며 여러 번 다듬음
+    dial_mpc:
+      iterations: 4          # 다듬는 횟수. 샘플은 횟수만큼 나눠 쓴다
+      nodes: 6               # 4초를 잇는 스플라인의 점 개수. 적을수록 매끄러움
+      round_factor: 0.5      # 다음 번 노이즈 / 이번 노이즈
+      horizon_factor: 0.9    # 앞쪽 점의 노이즈 / 바로 뒤쪽 점의 노이즈
+      std_scale: 1.0         # 첫 번째 노이즈의 크기 (비율)

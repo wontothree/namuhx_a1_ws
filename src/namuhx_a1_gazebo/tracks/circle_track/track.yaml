@@ -1,0 +1,28 @@
+# 원형 트랙. 중앙선(반지름 2.5 m) 위에 원기둥 5개를 같은 간격으로 놓는다.
+# A1은 항상 (0, 0)에서 +x를 보고 출발하므로 트랙 중심을 (0, 2.5)에 둔다.
+description: 중앙선에 장애물이 있는 원형 트랙 (폭 2 m)
+
+# MPPI가 따라갈 기준 경로. 반시계 방향의 닫힌 원이다.
+centerline: {center: [0, 2.5], radius: 2.5}
+
+shapes:
+  - type: ring              # 바깥 벽. 안쪽 면의 반지름이 3.5 m
+    name: outer_wall
+    center: [0, 2.5]
+    radius: 3.5
+    thickness: 0.1
+
+  - type: cylinder          # 안쪽 섬
+    name: inner_island
+    center: [0, 2.5]
+    radius: 1.5
+
+  - type: cylinder_circle   # 원 위에 같은 간격으로 놓는 원기둥
+    name: obstacle
+    center: [0, 2.5]
+    circle_radius: 2.5
+    count: 2 # 5
+    start_deg: 0 # -54          # 첫 원기둥의 각도. 출발점(-90도)은 두 장애물의 가운데
+    radius: 0.15
+    color: orange
+    # mapped: false         # 켜면 Nav2 지도에서 빠지고 라이다로만 보인다
