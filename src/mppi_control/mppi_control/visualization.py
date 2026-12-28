@@ -28,6 +28,7 @@ class Visualizer:
         self.reference = node.create_publisher(Path, '/mppi/reference', latched)
         self.window = node.create_publisher(Path, '/mppi/window', 1)
         self.plan = node.create_publisher(Path, '/mppi/plan', 1)
+        self.target = node.create_publisher(Path, '/mppi/svg_nominal', 1)
         self.samples = node.create_publisher(MarkerArray, '/mppi/samples', 1)
         self.costmap = node.create_publisher(OccupancyGrid, '/mppi/local_costmap', 1)
         self.broadcaster = TransformBroadcaster(node)
@@ -40,6 +41,9 @@ class Visualizer:
     def update(self, pose, controller, cost, control):
         """Call once per control step. Topics that nobody watches cost nothing."""
         self.link_map(pose)
+        if self.target.get_subscription_count():
+            target = controller.target[:, :2]  # SVG-MPPI가 아니면 비어 있음
+            self.target.publish(self.line(np.vstack([pose[:2], target]) if len(target) else target))
         if self.plan.get_subscription_count():
             self.plan.publish(self.line(np.vstack([pose[:2], controller.optimal[:, :2]])))
         if self.window.get_subscription_count():

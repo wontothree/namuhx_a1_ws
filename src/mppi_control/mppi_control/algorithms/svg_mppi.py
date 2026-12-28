@@ -38,6 +38,7 @@ class SVGMPPI(MPPI):
 
     def plan(self, state, cost):
         mode, history, history_costs = self.transport(state, cost)
+        self.target = self.rollout(state, mode[None])[0]
         std = self.fit_std(history, self.softmax(history_costs))
         # The paper samples around the previous plan and adds the cost
         #   temperature * pull * (nominal - mode) / std^2 * controls.

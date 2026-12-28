@@ -26,6 +26,7 @@ class MPPI:
         """Forget the previous solution."""
         self.nominal = np.zeros((self.horizon, 2))
         self.guides = np.empty((0, self.horizon, 3))  # Trajectories of the steps before the last, for RViz
+        self.target = np.empty((0, 3))
 
     def solve(self, state, cost):
         """Return the next control. cost maps (K, T, 3) trajectories to K costs."""

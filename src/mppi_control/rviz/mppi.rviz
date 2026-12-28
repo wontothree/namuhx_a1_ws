@@ -94,6 +94,22 @@ Visualization Manager:
         History Policy: Keep Last
         Reliability Policy: Reliable
         Durability Policy: Volatile
+    - Class: rviz_default_plugins/Path
+      Name: 6. SVG nominal
+      Enabled: true
+      Value: true
+      Alpha: 1
+      Color: 0; 190; 200
+      Line Style: Billboards
+      Line Width: 0.04
+      Offset: {X: 0, Y: 0, Z: 0.05}
+      Pose Style: None
+      Topic:
+        Value: /mppi/svg_nominal
+        Depth: 1
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
     - Class: rviz_default_plugins/LaserScan
       Name: Lidar front
       Enabled: true
