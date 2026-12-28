@@ -112,6 +112,8 @@ ros2 launch mppi_control mppi.launch.py map:=circle_track algorithm:=dial_mpc #r
 Terminal 3: Rviz
 
 ```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
 rviz2 -d ~/namuhx_a1_ws/install/mppi_control/share/mppi_control/rviz/mppi.rviz --ros-args -p use_sim_time:=true
 ```
 
