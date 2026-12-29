@@ -35,8 +35,8 @@ DRIVE = """
     <frame_id>odom</frame_id>
     <child_frame_id>base_link</child_frame_id>
     <odom_publish_frequency>30</odom_publish_frequency>
-    <max_linear_velocity>0.25</max_linear_velocity>
-    <min_linear_velocity>-0.12</min_linear_velocity>
+    <max_linear_velocity>1.0</max_linear_velocity>
+    <min_linear_velocity>-1.0</min_linear_velocity>
     <max_angular_velocity>1.0</max_angular_velocity>
     <min_angular_velocity>-1.0</min_angular_velocity>
   </plugin>

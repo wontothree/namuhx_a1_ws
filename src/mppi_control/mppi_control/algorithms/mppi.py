@@ -4,7 +4,6 @@ from types import SimpleNamespace
 
 import numpy as np
 
-
 class MPPI:
     """Standard MPPI for a unicycle robot. Controls are (v, w), states are (x, y, yaw)."""
 
