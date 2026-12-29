@@ -18,6 +18,7 @@ from rclpy.time import Time
 from namuhx_a1_gazebo.agent.nav2.navigation.config import MPPI_SAMPLING
 from namuhx_a1_gazebo.agent.nav2.perception.sensors import SCAN_TOPICS
 from namuhx_a1_gazebo.evaluation.health import MAX_TF_SKEW_NS
+from namuhx_a1_gazebo.visualization.mppi import decode_markers, PredictionHistory, Sampling, segments
 from sensor_msgs.msg import JointState, LaserScan
 from tf2_ros import Buffer, TransformException, TransformListener
 from trimesh.transformations import quaternion_matrix
@@ -30,8 +31,10 @@ PALETTE = {
     'back': (253, 131, 203),
     'particles': (244, 191, 76),
     'plan': (47, 140, 255),
-    'optimal': (104, 250, 113),
-    'candidates': (186, 119, 251),
+    'optimal': (71, 255, 183),
+    'optimal_edge': (9, 45, 53),
+    'candidates': (169, 126, 255),
+    'endpoints': (44, 211, 242),
     'left': (38, 220, 205),
     'right': (255, 139, 48),
     'footprint': (239, 244, 247),
@@ -208,6 +211,14 @@ class MppiTrace:
             raise RuntimeError(f'Nav2 parameter service timed out: {client.srv_name}')
         return future.result()
 
+    def sampling(self):
+        names = ['batch_size', 'time_steps', 'model_dt', 'TrajectoryVisualizer.trajectory_step',
+                 'TrajectoryVisualizer.time_step']
+        request = GetParameters.Request(names=['FollowPath.' + key for key in names])
+        batch, steps, dt, stride, every = self.call(self.get, request).values
+        return Sampling(batch.integer_value, steps.integer_value, dt.double_value,
+                        stride.integer_value, every.integer_value)
+
     def values(self):
         result = self.call(self.get, GetParameters.Request(names=list(self.config)))
         current = dict(zip(self.config, result.values))
@@ -244,7 +255,9 @@ class MppiTrace:
 
 
 class Overlays:
-    def __init__(self, server, data):
+    def __init__(self, server, data, sampling=None):
+        self.history = PredictionHistory(sampling)
+        self.mppi_warning = None
         self.data = data
         self.last_update = 0.0
         self.point_handles = {}
@@ -266,14 +279,14 @@ class Overlays:
         self.estimate = scene.add_icosphere(
             '/diagnostics/estimate', radius=0.018, color=PALETTE['amcl'], visible=False
         )
-        for key in ('front', 'back', 'particles', 'candidates'):
+        for key in ('front', 'back', 'particles', 'endpoints'):
             parent = '/a1/lidar' if key in ('front', 'back') else '/diagnostics'
             self.point_handles[key] = scene.add_point_cloud(
                 f'{parent}/{key}',
                 points=np.zeros((1, 3)),
                 colors=PALETTE[key],
                 visible=False,
-                point_size=0.012 if key == 'particles' else 0.045,
+                point_size={'particles': 0.012, 'endpoints': 0.024}.get(key, 0.045),
                 point_shape='circle',
                 point_shading='flat',
             )
@@ -288,12 +301,16 @@ class Overlays:
             )
             for side in ('front', 'back')
         }
-        for key in ('plan', 'optimal', 'amcl', 'uncertainty', 'footprint', 'window'):
+        widths = {'plan': 3.0, 'optimal': 4.5, 'optimal_edge': 8.0, 'candidates': 1.4}
+        self.tip = scene.add_icosphere(
+            '/diagnostics/prediction_end', radius=0.031, color=PALETTE['optimal'], visible=False
+        )
+        for key in (*widths, 'amcl', 'uncertainty', 'footprint', 'window'):
             self.line_handles[key] = scene.add_line_segments(
                 f'/diagnostics/{key}',
                 points=np.zeros((1, 2, 3)),
                 colors=PALETTE.get(key, PALETTE['particles']),
-                thickness=4.0 if key in ('plan', 'optimal') else 2.0,
+                thickness=widths.get(key, 2.0),
                 thickness_units='screen',
                 visible=False,
             )
@@ -426,6 +443,36 @@ class Overlays:
         handle.visible = True
         return True
 
+    def show_prediction(self, message, received, fallback, plan, command):
+        history = self.history
+        parsed = decode_markers(message, history.profile, self.data.frame_points)
+        self.mppi_warning = None
+        handle = self.line_handles['candidates']
+        handle.visible = history.live = parsed is not None
+        if parsed is not None:
+            paths, best = parsed
+            n, steps, _ = paths.shape
+            ramp = np.linspace(PALETTE['candidates'], PALETTE['endpoints'], steps)
+            handle.points = segments(paths)
+            handle.colors = segments(np.broadcast_to(ramp, paths.shape)).astype(np.uint8)
+            self.show_points('endpoints', paths[:, -1])
+            axes = self.data.frame_points([(0, 0, 0), (1, 0, 0)], 'base_link')
+            history.capture(received, paths, best, plan, axes, command)
+        else:
+            self.show_points('endpoints', None)
+            if message is not None:
+                self.mppi_warning = '후보 마커 또는 좌표 변환을 확인하세요.'
+            best = self.path_points(fallback, 0.106) if fallback else None
+        self.tip.visible = best is not None and len(best) > 1
+        if self.tip.visible:
+            self.tip.position = best[-1]
+        edge = best - (0, 0, 0.009) if best is not None else None
+        self.show_line('optimal_edge', edge)
+        self.show_line('optimal', best)
+        if parsed is not None:
+            return f'후보 {n}개 · 최적 {len(best)}점 · {len(best) * history.profile.dt:.1f}초'
+        return f'최적 {len(best)}점' if self.tip.visible else '대기'
+
     def tick(self, truth):
         now = monotonic()
         if now - self.last_update < 0.13:
@@ -478,28 +525,16 @@ class Overlays:
         self.show_points('particles', points)
 
         plan = sample('plan', 3.0)
-        optimal = sample('optimal', 1.0)
-        self.show_line('plan', self.path_points(plan, 0.055) if plan and enabled['plan'] else None)
-        self.show_line(
-            'optimal', self.path_points(optimal, 0.09) if optimal and enabled['mppi'] else None
+        route = self.path_points(plan, 0.055) if plan and enabled['plan'] else None
+        self.show_line('plan', route)
+        show = enabled['mppi'] and truth is not None
+        m = self.show_prediction(
+            sample('candidates', 0.65) if show else None,
+            data.get('candidates', (None, 0.0))[1],
+            sample('optimal', 0.65) if show else None,
+            route,
+            sample('raw', 0.3),
         )
-        candidates = sample('candidates', 1.0)
-        markers = (
-            [
-                m
-                for m in candidates.markers
-                if m.ns == 'Candidate Trajectories' and m.action == m.ADD
-            ]
-            if candidates and enabled['mppi']
-            else []
-        )
-        points = None
-        if markers and all(m.header.frame_id == markers[0].header.frame_id for m in markers):
-            points = self.data.frame_points(
-                [xyz(m.pose.position) for m in markers], markers[0].header.frame_id
-            )
-            points[:, 2] = 0.065
-        self.show_points('candidates', points)
 
         for key in HEATMAPS:
             self.show_costmap(key, sample(key) if enabled[key] else None)
@@ -519,7 +554,7 @@ class Overlays:
             'amcl': self.estimate.visible or self.point_handles['particles'].visible,
             'plan': self.line_handles['plan'].visible,
             'mppi': self.line_handles['optimal'].visible
-            or self.point_handles['candidates'].visible,
+            or self.line_handles['candidates'].visible,
             'guard': self.line_handles['footprint'].visible,
             **{key: handle.visible for key, handle in self.heatmaps.items()},
         }
@@ -556,7 +591,6 @@ class Overlays:
             rows.append(f'**충돌 감시** {actions[guard.action_type]} {guard.polygon_name}')
         set_markdown(self.vel_readout, '  \n'.join(rows))
         a = f'{len(plan.poses)}점' if plan else '대기'
-        m = f'후보 {len(markers)}점 · 최적 {len(optimal.poses)}점' if optimal else '대기'
         localization = (
             f'Gazebo 위치와 {error:.2f} m 차이' if error is not None else '위치 추정 대기'
         )

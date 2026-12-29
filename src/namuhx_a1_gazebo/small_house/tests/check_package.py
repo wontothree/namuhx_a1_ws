@@ -13,6 +13,8 @@ class DistributionTest(unittest.TestCase):
         files = package.MANIFEST.read_text().splitlines()
         self.assertEqual(files, sorted(set(files)))
         expected = {
+            'namuhx_a1_gazebo/visualization/mission_board/prediction.js',
+            'namuhx_a1_gazebo/visualization/mppi.py', 'small_house/tests/check_mppi.py',
             'small_house/a1', 'small_house/deploy/source-files.txt',
             'small_house/deploy/package.py', 'small_house/deploy/fetch_house.py',
             'small_house/README.md', 'small_house/THIRD_PARTY.md',

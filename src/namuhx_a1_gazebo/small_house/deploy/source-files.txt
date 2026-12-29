@@ -39,6 +39,8 @@ namuhx_a1_gazebo/visualization/lab_bridge.py
 namuhx_a1_gazebo/visualization/mission_board/index.html
 namuhx_a1_gazebo/visualization/mission_board/mission.css
 namuhx_a1_gazebo/visualization/mission_board/mission.js
+namuhx_a1_gazebo/visualization/mission_board/prediction.js
+namuhx_a1_gazebo/visualization/mppi.py
 namuhx_a1_gazebo/visualization/record_preview.py
 namuhx_a1_gazebo/visualization/viewer.py
 namuhx_a1_gazebo/visualization/viewer/index.html
@@ -68,6 +70,7 @@ small_house/tests/check_acceptance.py
 small_house/tests/check_camera.cjs
 small_house/tests/check_dashboard.py
 small_house/tests/check_fetch_house.py
+small_house/tests/check_mppi.py
 small_house/tests/check_package.py
 small_house/tests/check_pedestrian.py
 small_house/tests/check_results.py

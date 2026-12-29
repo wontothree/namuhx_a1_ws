@@ -11,6 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import OccupancyGrid
 import numpy as np
+from namuhx_a1_gazebo.visualization.mppi import PredictionHistory, Sampling
 from namuhx_a1_gazebo.visualization.viewer import Viewer
 from namuhx_a1_gazebo.visualization.viser_diagnostics import covariance_ellipse, Overlays
 from namuhx_a1_gazebo.visualization.viser_mission import TrackingBoard
@@ -239,6 +240,7 @@ class LayerApiTest(unittest.IsolatedAsyncioTestCase):
         self.orbit.notice = (None, False, 0.0)
         self.orbit.trace_error = None
         self.orbit.overlays = SimpleNamespace(
+            history=PredictionHistory(Sampling(1800, 80, .05, 100, 8)), mppi_warning=None,
             layers={k: SimpleNamespace(value=False) for k in ('mppi', 'lidar', 'plan')},
             layer_state={'mppi': 'off', 'lidar': 'off', 'plan': 'off'},
         )
@@ -248,8 +250,22 @@ class LayerApiTest(unittest.IsolatedAsyncioTestCase):
         self.headers = {'Origin': str(self.api.make_url('/')).rstrip('/')}
         self.path = '/api/tracking/layers'
 
+    async def test_mppi_stream_is_read_only_and_validates_cursor(self):
+        response = await self.api.get('/api/mppi')
+        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+        body = await response.json()
+        self.assertEqual((body['batch'], body['steps'], body['dt']), (1800, 80, .05))
+        self.assertFalse(body['frames'] or body['live'])
+        for bad in ('NaN', '-1', 'inf', 'invalid'):
+            self.assertEqual((await self.api.get('/api/mppi?since=' + bad)).status, 400)
+        asset = await self.api.get('/mission-assets/prediction.js')
+        self.assertEqual(asset.status, 200)
+        self.assertIn('/api/mppi', await asset.text())
+        self.orbit.ros.stop.assert_not_called()
+        self.orbit.ros.send_goal.assert_not_called()
+
     async def test_only_stop_and_layers_are_http_commands(self):
-        for path in ('/api/tracking/start', '/api/air-mission/start', '/api/tracking/goal'):
+        for path in ('/api/tracking/start', '/api/air-mission/start', '/api/tracking/goal', '/api/mppi'):
             with self.subTest(path=path):
                 reply = await self.api.post(path, json={}, headers=self.headers)
                 self.assertIn(reply.status, (404, 405))
