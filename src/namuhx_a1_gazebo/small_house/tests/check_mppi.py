@@ -4,11 +4,10 @@ from time import monotonic
 from types import SimpleNamespace
 import unittest
 
-import numpy as np
-
-from namuhx_a1_gazebo.visualization.mppi import (
-    PredictionHistory, Sampling, decode_markers, segments,
+from a1_visualization.mppi import (
+    decode_markers, PredictionHistory, Sampling, segments,
 )
+import numpy as np
 
 
 class PredictionTest(unittest.TestCase):
@@ -80,6 +79,7 @@ class PredictionTest(unittest.TestCase):
         history = PredictionHistory(self.profile)
         paths, best = self.decode()
         axes = np.array([[0., 0., 0.], [1., 0., 0.]])
+
         def push(stamp):
             history.capture(stamp, paths, best, None, axes, None)
 

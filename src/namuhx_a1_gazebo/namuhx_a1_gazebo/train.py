@@ -3,7 +3,7 @@ import time
 import rclpy
 
 from namuhx_a1_gazebo.simulation.gazebo_env import GazeboEnv
-from namuhx_a1_gazebo.agent.agent import Agent
+from navigation_manager.legacy.agent import Agent
 
 def main():
     rclpy.init(args=None)

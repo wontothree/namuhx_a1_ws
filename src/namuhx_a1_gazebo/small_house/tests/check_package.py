@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from deploy import package
-from namuhx_a1_gazebo.agent.nav2.navigation.config import PROFILES
+from navigation_manager.config import PROFILES, PROJECT
 
 
 class DistributionTest(unittest.TestCase):
@@ -13,11 +13,15 @@ class DistributionTest(unittest.TestCase):
         files = package.MANIFEST.read_text().splitlines()
         self.assertEqual(files, sorted(set(files)))
         expected = {
-            'namuhx_a1_gazebo/visualization/mission_board/prediction.js',
-            'namuhx_a1_gazebo/visualization/mppi.py', 'small_house/tests/check_mppi.py',
+            'a1_visualization/mission_board/prediction.js',
+            'a1_visualization/mppi.py', 'small_house/tests/check_mppi.py',
             'small_house/a1', 'small_house/deploy/source-files.txt',
             'small_house/deploy/package.py', 'small_house/deploy/fetch_house.py',
             'small_house/README.md', 'small_house/THIRD_PARTY.md',
+            'navigation_manager/CMakeLists.txt', 'navigation_manager/src/mission/node.cc',
+            'navigation_manager/launch/navigation.launch.py',
+            'navigation_manager/navigation_manager/health.py',
+            'a1_visualization/adapters/gazebo_scene.py',
             'small_house/CMakeLists.txt', 'namuhx_a1_gazebo/nav2.py',
         }
         self.assertTrue(expected <= set(files))
@@ -30,10 +34,11 @@ class DistributionTest(unittest.TestCase):
     def test_release_contains_nav_profiles_and_static_viewer_files(self):
         files = set(package.MANIFEST.read_text().splitlines())
         for path in PROFILES:
-            self.assertIn(path.relative_to(package.PACKAGE.parent).as_posix(), files)
+            relative = path.relative_to(PROJECT.parent).as_posix()
+            self.assertIn(f'navigation_manager/{relative}', files)
         for folder, name in [('mission_board', 'mission'), ('viewer', 'viewer')]:
             for asset in ('index.html', f'{name}.js', f'{name}.css'):
-                self.assertIn(f'namuhx_a1_gazebo/visualization/{folder}/{asset}', files)
+                self.assertIn(f'a1_visualization/{folder}/{asset}', files)
 
     def test_release_contains_model_and_verified_world(self):
         paths = list(package.sources())

@@ -31,7 +31,10 @@ test('camera allows Stop while navigation is unavailable and blocks duplicate cl
     commands++;
     return new Promise(resolve => { complete = resolve; });
   };
-  const script = fs.readFileSync(path.join(process.env.A1_PACKAGE_DIR || path.join(__dirname, '../../namuhx_a1_gazebo'), 'visualization/viewer/viewer.js'), 'utf8');
+  const panel = path.join(__dirname, '../../../a1_visualization/a1_visualization');
+  const root = process.env.A1_VISUALIZATION_DIR || (fs.existsSync(panel) ?
+    panel : path.join(__dirname, '../../a1_visualization'));
+  const script = fs.readFileSync(path.join(root, 'viewer/viewer.js'), 'utf8');
   vm.runInNewContext(script, {document, fetch, AbortSignal, setTimeout() {}});
   await new Promise(resolve => setImmediate(resolve));
   const stop = elements.get('stop');

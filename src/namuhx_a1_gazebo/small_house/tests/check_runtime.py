@@ -12,7 +12,6 @@ import unittest
 from unittest.mock import DEFAULT, patch
 
 from geometry_msgs.msg import TransformStamped
-from namuhx_a1_gazebo.evaluation import health
 from namuhx_a1_gazebo.simulation.small_house.run import (
     check_options,
     cli,
@@ -21,6 +20,7 @@ from namuhx_a1_gazebo.simulation.small_house.run import (
     launcher_gone,
     lock_instance,
 )
+from navigation_manager import health
 
 
 class RuntimeTest(unittest.TestCase):

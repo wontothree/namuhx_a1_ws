@@ -1,7 +1,7 @@
 <div align="center">
 
   # NAMUH X A1
-  
+
   Indoor Autonomous Navigation of Air Purifier Agent
 
   [![ROS2 Jazzy](https://img.shields.io/badge/ROS2-Jazzy-blue.svg)](https://docs.ros.org/en/jazzy/)
@@ -11,7 +11,7 @@
 
 </div>
 
---- 
+---
 
 ## 🚀 Quick Start
 
@@ -29,15 +29,13 @@ sudo xargs -a src/namuhx_a1_gazebo/small_house/deploy/apt-packages.txt apt-get i
 4. Build
 
 ```bash
-colcon build
+./a1 setup
 source install/setup.bash
-ros2 run namuhx_a1_gazebo nav2 setup
 ```
 
 5. Run
 
 ```bash
-unset A1_HOUSE_DIR
 source install/setup.bash
 ros2 launch namuhx_a1_gazebo nav2_launch_small_house.py
 ```
@@ -46,12 +44,19 @@ ros2 launch namuhx_a1_gazebo nav2_launch_small_house.py
 
 [http://127.0.0.1:8810/mission](http://127.0.0.1:8810/mission)
 
+[분리 실행 및 ROS 인터페이스](docs/navigation.md) · [MPPI 예측과 기록 재생](src/namuhx_a1_gazebo/small_house/README.md)
+
+`./a1 setup` builds `namuhx-a1`, `namuhx_a1_gazebo`, `navigation_manager` and
+`a1_visualization`. It does not require `self_drive_sim`. For the simulation alone use
+`ros2 launch namuhx_a1_gazebo small_house_sim.launch.py`. The compatibility launch with
+`viewer:=false` still runs navigation.
+
 ## Memo
 
 ```bash
 python3 src/namuhx_a1_gazebo/tracks/make_tracks.py
 source /opt/ros/jazzy/setup.bash
-colcon build --packages-up-to namuhx_a1_gazebo
+./a1 build
 source install/setup.bash
 unset A1_MAP_DIR
 ros2 launch namuhx_a1_gazebo nav2_launch_small_house.py map:=circle_track
@@ -65,8 +70,7 @@ ros2 launch namuhx_a1_gazebo nav2_launch_small_house.py --show-args
 cd ~/namuhx_a1_ws
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
-export ROS_DOMAIN_ID=0 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-ros2 daemon stop
+export ROS_DOMAIN_ID=93 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ros2 param set /controller_server FollowPath.PathFollowCritic.cost_weight 15.0
 ```
 
@@ -75,6 +79,10 @@ python3 src/namuhx_a1_gazebo/tracks/follow_centerline.py circle_track --laps 2 -
 ```
 
 ## [Package] mppi_control
+
+Use a separate ROS domain or stop the Nav2 launch first. This experiment owns
+`/cmd_vel` and the localization transform. Build it separately with
+`colcon build --packages-select mppi_control`.
 
 ```bash
 pkill -f "Xvfb :5"; pkill -f "x11vnc -display :5"; pkill -f "127.0.0.1:6080"; sleep 1

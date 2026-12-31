@@ -8,23 +8,22 @@ import sys
 from xml.etree import ElementTree as ET
 
 from ament_index_python.packages import get_package_prefix
-from namuhx_a1_gazebo.agent.nav2.navigation.config import house_parameters
 from namuhx_a1_gazebo.simulation.small_house.config import (
     GUARD,
     missing_render_tools,
-    MISSION,
     NATIVE,
 )
 from namuhx_a1_gazebo.simulation.small_house.prepare import house_directory, robot_description
+from navigation_manager.config import mission_binary, navigation_parameters
 
 
 def check():
     if sys.version_info[:2] != (3, 12):
         raise RuntimeError('Expected Ubuntu Python 3.12')
     for module in (
-        'namuhx_a1_gazebo.visualization.viser_viewer',
-        'namuhx_a1_gazebo.visualization.lab_bridge',
-        'namuhx_a1_gazebo.evaluation.health',
+        'a1_visualization.viser_viewer',
+        'a1_visualization.lab_bridge',
+        'navigation_manager.health',
         'namuhx_a1_gazebo.simulation.small_house.pedestrian',
         'gz.msgs10.empty_pb2',
         'gz.transport13',
@@ -52,12 +51,12 @@ def check():
     for library in (GUARD, NATIVE / 'libpedestrian.so'):
         ctypes.CDLL(str(library))
 
-    profile = json.loads(subprocess.check_output([MISSION, '--describe'], timeout=10))
+    profile = json.loads(subprocess.check_output([mission_binary(), '--describe'], timeout=10))
     if profile != {'mode': 'point_goal', 'frame': 'map'}:
         raise RuntimeError('Rebuild the C++ point-goal controller with ./a1 build')
 
     house = house_directory()
-    house_parameters(house)
+    navigation_parameters(house / 'maps/home2.yaml')
     ET.parse(house / 'worlds/small_house.world')
     robot_description()
     print(

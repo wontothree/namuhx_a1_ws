@@ -7,15 +7,14 @@ from pathlib import Path
 import subprocess
 import xml.etree.ElementTree as ET
 
-from namuhx_a1_gazebo.agent.nav2.navigation.config import build_nav_params
-from namuhx_a1_gazebo.agent.nav2.perception.sensors import (
+from namuhx_a1_gazebo.simulation.small_house.config import HOUSE, RESOURCES, robot_directory
+from namuhx_a1_gazebo.simulation.small_house.sensors import (
     CAMERA_FOV,
     CAMERA_HEIGHT,
     CAMERA_SIZE,
     pose,
     SCAN_TOPICS,
 )
-from namuhx_a1_gazebo.simulation.small_house.config import HOUSE, RESOURCES, robot_directory
 import yaml
 
 HOUSE_PACKAGE = Path('playground_kobuki/easynav_playground_kobuki_worlds')
@@ -250,9 +249,6 @@ def prepare(
     real_time_factor,
     plugin_path,
     camera=False,
-    nav_server_timeout_ms=None,
-    *,
-    mppi_traces=False,
 ):
     house = house_directory(house_repo)
     tree = ET.parse(house / 'worlds' / 'small_house.world')
@@ -276,8 +272,6 @@ def prepare(
     if stage != 'house':
         system(world, 'gz-sim-contact-system', 'gz::sim::systems::Contact')
         bridge.extend(build_robot(work, plugin_path, world))
-    if stage == 'nav':
-        build_nav_params(work, house, nav_server_timeout_ms, mppi_traces=mppi_traces)
     if camera:
         bridge.append(add_camera(world))
 

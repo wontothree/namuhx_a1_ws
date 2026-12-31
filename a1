@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 if (( $# == 0 )); then set -- help; fi
 source /opt/ros/jazzy/setup.bash
 if [[ "${1:-}" == setup || "${1:-}" == build ]]; then
-    colcon build --packages-select namuhx-a1 namuhx_a1_gazebo --executor sequential
+    colcon build --packages-select namuhx-a1 navigation_manager namuhx_a1_gazebo a1_visualization --executor sequential
 fi
 if [[ ! -f install/setup.bash ]]; then
     echo "Run ./a1 setup or build the ROS workspace first." >&2

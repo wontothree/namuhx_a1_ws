@@ -11,7 +11,6 @@ STATE = Path(os.environ.get('A1_STATE_DIR', RESOURCES))
 HOUSE = Path(os.environ.get('A1_HOUSE_DIR', RESOURCES / 'assets/small_house'))
 NATIVE = STATE / '.build/cmake'
 GUARD = NATIVE / 'liba1_drive_guard.so'
-MISSION = NATIVE / 'a1_mission'
 
 
 def robot_directory():

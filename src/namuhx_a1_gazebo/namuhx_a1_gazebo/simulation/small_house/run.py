@@ -21,7 +21,6 @@ from urllib.request import build_opener, ProxyHandler
 from namuhx_a1_gazebo.simulation.small_house.config import (
     GUARD,
     missing_render_tools,
-    MISSION,
     PACKAGE,
     STATE,
 )
@@ -105,8 +104,10 @@ def check_options(args):
         raise RuntimeError('Start with ./a1 run in a ROS 2 Jazzy environment.')
     if args.stage != 'house' and not GUARD.is_file():
         raise RuntimeError('DriveGuard missing. Run ./a1 setup first.')
-    if args.stage == 'nav' and not os.access(MISSION, os.X_OK):
-        raise RuntimeError('C++ mission executable missing. Run ./a1 setup first.')
+    if args.stage == 'nav':
+        from navigation_manager.config import mission_binary
+        if not os.access(mission_binary(), os.X_OK):
+            raise RuntimeError('C++ mission executable missing. Build navigation_manager first.')
     if not args.egl and missing_render_tools():
         raise RuntimeError(
             'Install xvfb and xauth for software rendering or use --egl with a GPU.'
@@ -171,8 +172,6 @@ def launch(args, stop):
         args.real_time_factor,
         GUARD,
         args.camera,
-        args.nav_server_timeout_ms,
-        mppi_traces=args.mppi_traces,
     )
     # SIGINT/SIGTERM may arrive during Xacro processing or asset verification.
     if stop.is_set() or launcher_gone():
@@ -238,19 +237,18 @@ def launch(args, stop):
             )
         health = None
         if args.stage == 'nav':
-            start(
-                'nav2',
-                [
-                    'ros2',
-                    'launch',
-                    str(PACKAGE / 'agent/nav2/navigation/navigation.launch.py'),
-                    f'params_file:={work / "nav2.yaml"}',
-                ],
-            )
-            start('mission', [str(MISSION)])
+            command = [
+                'ros2', 'launch', 'navigation_manager', 'navigation.launch.py',
+                f'map_yaml:={house / "maps/home2.yaml"}',
+                f'run_dir:={work}',
+                f'mppi_traces:={str(args.mppi_traces).lower()}',
+            ]
+            if args.nav_server_timeout_ms:
+                command.append(f'nav_server_timeout_ms:={args.nav_server_timeout_ms}')
+            start('nav2', command)
             health = start(
                 'health',
-                [sys.executable, '-m', 'namuhx_a1_gazebo.evaluation.health', '--timeout', '90'],
+                [sys.executable, '-m', 'navigation_manager.health', '--timeout', '90'],
             )
 
         dashboard_deadline = None
@@ -271,7 +269,7 @@ def launch(args, stop):
                         [
                             sys.executable,
                             '-m',
-                            'namuhx_a1_gazebo.visualization.viser_viewer',
+                            'a1_visualization.viser_viewer',
                             '--port',
                             str(args.port),
                             '--assets-dir',

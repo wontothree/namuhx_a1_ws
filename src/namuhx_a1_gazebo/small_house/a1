@@ -26,7 +26,7 @@ A1 Small House · AMCL / Nav2 / Gazebo Harmonic
   ./a1 test        Run offline tests with no ROS graph
   ./a1 test-ros    Exercise C++ point navigation on local ROS domain 101
   ./a1 run         Start the simulation and dashboard on 127.0.0.1:8810
-  ./a1 house       Start the simulation only (add --camera for overhead view)
+  ./a1 house       Start without dashboard (--stage robot for simulation only)
   ./a1 status      Check live localization, scans, goal state and Nav2
   ./a1 viewer      Connect a 3D dashboard to an existing simulation
   ./a1 camera      Connect the overhead viewer on 127.0.0.1:8811
@@ -47,6 +47,13 @@ esac
 if [[ -z "${ROS_DISTRO:-}" ]]; then source /opt/ros/jazzy/setup.bash; fi
 export PYTHONPATH="$(dirname "$A1_PACKAGE_DIR"):$A1_RESOURCES${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONSAFEPATH=1
+# A portable archive has the navigation sources beside small_house, without colcon.
+nav_source="$A1_RESOURCES/../navigation_manager"
+nav_build="$A1_STATE_DIR/.build/navigation"
+nav_prefix="$A1_STATE_DIR/.build/navigation_install"
+if [[ -f "$nav_source/CMakeLists.txt" && -f "$nav_prefix/share/navigation_manager/local_setup.bash" ]]; then
+    source "$nav_prefix/share/navigation_manager/local_setup.bash"
+fi
 set -u
 export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-93}"
 if [[ "$action" != run && "$action" != house ]]; then
@@ -83,10 +90,18 @@ if [[ "$action" == setup ]]; then
 fi
 
 if [[ "$action" == build ]]; then
-    cmake -S "$A1_RESOURCES" -B "$A1_STATE_DIR/.build/cmake" -DA1_PACKAGE_DIR="$A1_PACKAGE_DIR" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+    if [[ -f "$nav_source/CMakeLists.txt" ]]; then
+        cmake -S "$nav_source" -B "$nav_build" -DCMAKE_INSTALL_PREFIX="$nav_prefix" \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DPython3_EXECUTABLE=/usr/bin/python3
+        cmake --build "$nav_build" --parallel 2
+        cmake --install "$nav_build"
+    fi
+    cmake -S "$A1_RESOURCES" -B "$A1_STATE_DIR/.build/cmake" -DA1_PACKAGE_DIR="$A1_PACKAGE_DIR" -DCMAKE_BUILD_TYPE=Release \
         -DPython3_EXECUTABLE=/usr/bin/python3 --log-level=WARNING
     exec cmake --build "$A1_STATE_DIR/.build/cmake" --parallel 2
 fi
+# The simulator itself only needs system ROS, Xacro and PyYAML.
+if [[ "$action" == house && ! -x "$PY" ]]; then PY=/usr/bin/python3; fi
 [[ -x "$PY" ]] || fail "Run ./a1 setup first."
 case "$action" in
   doctor)
@@ -95,14 +110,14 @@ case "$action" in
     [[ "$versions" =~ (^|[[:space:]])8\. ]] || fail "Gazebo Harmonic required, found $versions."
     exec "$PY" -m namuhx_a1_gazebo.simulation.small_house.doctor ;;
   test)
-    ctest --test-dir "$A1_STATE_DIR/.build/cmake" --output-on-failure --no-tests=error
+    ros2 run navigation_manager a1_policy_test
     exec "$PY" -m unittest discover -s "$A1_RESOURCES/tests" -p 'check_*.py' ;;
   test-ros) exec "$PY" -m tests.mission_integration ;;
   run) exec "$PY" -m namuhx_a1_gazebo.simulation.small_house.run --viewer --camera "$@" ;;
   house) exec "$PY" -m namuhx_a1_gazebo.simulation.small_house.run "$@" ;;
-  status) exec "$PY" -m namuhx_a1_gazebo.evaluation.health "$@" ;;
-  viewer) exec "$PY" -m namuhx_a1_gazebo.visualization.viser_viewer --assets-dir "$A1_STATE_DIR/runs/orbit-$ROS_DOMAIN_ID" "$@" ;;
-  camera) exec "$PY" -m namuhx_a1_gazebo.visualization.viewer "$@" ;;
-  bridge) exec "$PY" -m namuhx_a1_gazebo.visualization.lab_bridge "$@" ;;
+  status) exec "$PY" -m navigation_manager.health "$@" ;;
+  viewer) exec "$PY" -m a1_visualization.viser_viewer --assets-dir "$A1_STATE_DIR/runs/orbit-$ROS_DOMAIN_ID" "$@" ;;
+  camera) exec "$PY" -m a1_visualization.viewer "$@" ;;
+  bridge) exec "$PY" -m a1_visualization.lab_bridge "$@" ;;
   acceptance) exec "$PY" -m namuhx_a1_gazebo.evaluation.verify_mission "$@" ;;
 esac
