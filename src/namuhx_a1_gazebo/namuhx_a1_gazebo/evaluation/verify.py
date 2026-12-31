@@ -13,13 +13,13 @@ from lifecycle_msgs.msg import State
 from lifecycle_msgs.srv import GetState
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import Odometry
+from navigation_manager.sensors import MAX_SAMPLE_SKEW_NS, SCAN_TOPICS, stamp_ns
 import rclpy
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from ros_gz_interfaces.msg import Contacts
 from rosgraph_msgs.msg import Clock
-from namuhx_a1_gazebo.agent.nav2.perception.sensors import MAX_SAMPLE_SKEW_NS, SCAN_TOPICS, stamp_ns
 from sensor_msgs.msg import LaserScan
 
 

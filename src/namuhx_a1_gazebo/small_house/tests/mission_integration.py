@@ -13,16 +13,16 @@ import unittest
 from unittest.mock import patch
 
 from geometry_msgs.msg import PoseStamped, TransformStamped
+from namuhx_a1_gazebo.simulation.small_house.run import lock_instance
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import Odometry
+from navigation_manager.config import mission_binary
 import rclpy
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.task import Future
 from rclpy.time import Time
 from rosgraph_msgs.msg import Clock
-from namuhx_a1_gazebo.simulation.small_house.config import MISSION
-from namuhx_a1_gazebo.simulation.small_house.run import lock_instance
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
 from tf2_ros import TransformBroadcaster
@@ -86,7 +86,7 @@ class MissionIntegration(unittest.TestCase):
         self.node.create_subscription(String, '/a1/mission/status', self.status, 10)
         self.time = 1.0
         self.position = (0.0, 0.0)
-        self.process = subprocess.Popen([MISSION])
+        self.process = subprocess.Popen([mission_binary()])
         self.addCleanup(self.shutdown)
         self.wait(
             lambda: (

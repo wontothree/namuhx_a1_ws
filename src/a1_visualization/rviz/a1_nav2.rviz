@@ -1,0 +1,123 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Global Options:
+    Background Color: 25; 30; 40
+    Fixed Frame: map
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/Map
+      Name: Map
+      Enabled: true
+      Topic:
+        Value: /map
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Alpha: 0.85
+    - Class: rviz_default_plugins/RobotModel
+      Name: A1
+      Enabled: true
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: false
+      Marker Scale: 0.15
+    - Class: rviz_default_plugins/LaserScan
+      Enabled: true
+      Name: Front lidar
+      Topic:
+        Value: /scan_front
+        Reliability Policy: Best Effort
+      Color Transformer: FlatColor
+      Color: 20; 200; 255
+      Size (m): 0.025
+    - Class: rviz_default_plugins/LaserScan
+      Enabled: true
+      Name: Rear lidar
+      Topic:
+        Value: /scan_back
+        Reliability Policy: Best Effort
+      Color Transformer: FlatColor
+      Color: 255; 120; 70
+      Size (m): 0.025
+    - Class: rviz_default_plugins/Map
+      Name: Global costmap
+      Enabled: false
+      Topic:
+        Value: /global_costmap/costmap
+        Durability Policy: Transient Local
+      Color Scheme: costmap
+      Alpha: 0.35
+    - Class: rviz_default_plugins/Map
+      Name: Local costmap
+      Enabled: true
+      Topic:
+        Value: /local_costmap/costmap
+        Durability Policy: Transient Local
+      Color Scheme: costmap
+      Alpha: 0.5
+    - Class: rviz_default_plugins/Polygon
+      Name: Footprint
+      Enabled: true
+      Topic:
+        Value: /local_costmap/published_footprint
+      Color: 255; 190; 55
+    - Class: rviz_default_plugins/Path
+      Name: NavFn global path
+      Enabled: true
+      Topic:
+        Value: /plan
+      Color: 34; 112; 255
+      Line Style: Billboards
+      Line Width: 0.03
+    - Class: rviz_default_plugins/MarkerArray
+      Name: MPPI samples and optimum
+      Enabled: true
+      Topic:
+        Value: /trajectories
+    - Class: rviz_default_plugins/Path
+      Name: MPPI optimal path
+      Enabled: true
+      Topic:
+        Value: /optimal_trajectory
+      Color: 35; 255; 143
+      Line Style: Billboards
+      Line Width: 0.04
+    - Class: rviz_default_plugins/PoseWithCovariance
+      Name: AMCL
+      Enabled: false
+      Topic:
+        Value: /amcl_pose
+        Durability Policy: Transient Local
+    - Class: nav2_rviz_plugins/ParticleCloud
+      Name: Particles
+      Enabled: false
+      Topic:
+        Value: /particle_cloud
+        Reliability Policy: Best Effort
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+        Reliability Policy: Reliable
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 65
+      Target Frame: map
+      X: 0
+      Y: 0
+Window Geometry:
+  Width: 1280
+  Height: 820

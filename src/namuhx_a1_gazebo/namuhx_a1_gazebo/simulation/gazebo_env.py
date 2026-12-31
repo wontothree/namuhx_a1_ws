@@ -19,7 +19,7 @@ from cv_bridge import CvBridge
 
 from namuhx_a1_gazebo.simulation.floor_map import FloorMap
 from namuhx_a1_gazebo.simulation.pollution_manager import PollutionManager
-from namuhx_a1_gazebo.agent.interfaces import Observation, Info
+from navigation_manager.interfaces import Info, Observation
 
 SRV_WAIT_PERIOD = 1.0
 

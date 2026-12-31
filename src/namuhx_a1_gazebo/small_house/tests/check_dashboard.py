@@ -7,15 +7,15 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
+from a1_visualization.mppi import PredictionHistory, Sampling
+from a1_visualization.viewer import Viewer
+from a1_visualization.viser_diagnostics import covariance_ellipse, Overlays
+from a1_visualization.viser_mission import TrackingBoard
+from a1_visualization.viser_viewer import dashboard, floor_goal, Orbit
 from aiohttp.test_utils import TestClient, TestServer
 from geometry_msgs.msg import PoseWithCovarianceStamped
 from nav_msgs.msg import OccupancyGrid
 import numpy as np
-from namuhx_a1_gazebo.visualization.mppi import PredictionHistory, Sampling
-from namuhx_a1_gazebo.visualization.viewer import Viewer
-from namuhx_a1_gazebo.visualization.viser_diagnostics import covariance_ellipse, Overlays
-from namuhx_a1_gazebo.visualization.viser_mission import TrackingBoard
-from namuhx_a1_gazebo.visualization.viser_viewer import dashboard, floor_goal, Orbit
 from sensor_msgs.msg import LaserScan
 
 
@@ -167,7 +167,7 @@ class GoalPublisherTest(unittest.TestCase):
         self.viewer.stop_client.service_is_ready.return_value = True
 
     def test_camera_reuses_static_jpeg_and_refreshes_liveness(self):
-        from namuhx_a1_gazebo.visualization.viewer import CAMERA_SIZE
+        from a1_visualization.viewer import CAMERA_SIZE
 
         viewer = self.viewer
         viewer.frame = viewer.last_image = None
@@ -178,7 +178,7 @@ class GoalPublisherTest(unittest.TestCase):
         viewer.on_image(sample)
         index, jpeg, _ = viewer.frame
         viewer.frame = (index, jpeg, 0.0)
-        with patch('namuhx_a1_gazebo.visualization.viewer.Image.frombytes') as decode:
+        with patch('a1_visualization.viewer.Image.frombytes') as decode:
             viewer.on_image(sample)
             decode.assert_not_called()
         self.assertEqual(viewer.frame[:2], (index, jpeg))
@@ -265,7 +265,10 @@ class LayerApiTest(unittest.IsolatedAsyncioTestCase):
         self.orbit.ros.send_goal.assert_not_called()
 
     async def test_only_stop_and_layers_are_http_commands(self):
-        for path in ('/api/tracking/start', '/api/air-mission/start', '/api/tracking/goal', '/api/mppi'):
+        paths = (
+            '/api/tracking/start', '/api/air-mission/start', '/api/tracking/goal', '/api/mppi'
+        )
+        for path in paths:
             with self.subTest(path=path):
                 reply = await self.api.post(path, json={}, headers=self.headers)
                 self.assertIn(reply.status, (404, 405))
@@ -364,6 +367,36 @@ class OverlayGeometryTest(unittest.TestCase):
         self.assertFalse(
             self.overlays.rays['front'].visible or self.overlays.point_handles['front'].visible
         )
+
+
+class DiagnosticDiscoveryTest(unittest.IsolatedAsyncioTestCase):
+    async def test_late_service_retries_reads_only(self):
+        from a1_visualization.viser_viewer import discover_sampling
+
+        orbit = SimpleNamespace(overlays=SimpleNamespace(history=PredictionHistory(None)))
+        traces = MagicMock()
+        traces.values.side_effect = [
+            RuntimeError('discovery pending'),
+            {'FollowPath.visualize': SimpleNamespace(bool_value=True)},
+        ]
+        traces.sampling.return_value = Sampling(1800, 80, .05, 100, 8)
+        with patch('a1_visualization.viser_viewer.asyncio.sleep'):
+            await discover_sampling(orbit, traces)
+        self.assertEqual(orbit.overlays.history.profile.shape, (18, 10))
+        self.assertIsNone(orbit.trace_error)
+        traces.update.assert_not_called()
+        traces.start.assert_not_called()
+
+    async def test_disabled_traces_remain_disabled(self):
+        from a1_visualization.viser_viewer import discover_sampling
+
+        orbit = SimpleNamespace()
+        traces = MagicMock()
+        traces.values.return_value = {'FollowPath.visualize': SimpleNamespace(bool_value=False)}
+        await discover_sampling(orbit, traces)
+        self.assertIn('--mppi-traces', orbit.trace_error)
+        traces.sampling.assert_not_called()
+        traces.update.assert_not_called()
 
 
 if __name__ == '__main__':

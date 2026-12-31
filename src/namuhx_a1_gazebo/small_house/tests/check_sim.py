@@ -7,15 +7,16 @@ from unittest.mock import patch
 from urllib.parse import unquote, urlparse
 import xml.etree.ElementTree as ET
 
-from namuhx_a1_gazebo.agent.nav2.navigation.config import (
-    build_nav_params,
-    house_parameters,
-    LOCALIZATION,
-    PROFILES,
-)
-from namuhx_a1_gazebo.agent.nav2.perception.sensors import pose, SCAN_SAMPLES, SCAN_TOPICS
 from namuhx_a1_gazebo.simulation.small_house.config import HOUSE
 from namuhx_a1_gazebo.simulation.small_house.prepare import prepare, robot_description
+from namuhx_a1_gazebo.simulation.small_house.sensors import pose
+from navigation_manager.config import (
+    build_nav_params,
+    LOCALIZATION,
+    navigation_parameters,
+    PROFILES,
+)
+from navigation_manager.sensors import SCAN_SAMPLES, SCAN_TOPICS
 import yaml
 
 
@@ -42,7 +43,8 @@ class SimulationInputs(unittest.TestCase):
             prepare(None, work, 'nav', 1.0, work / 'liba1_drive_guard.so', camera=True)
             world = ET.parse(work / 'small_house.sdf').find('world')
             bridge = yaml.safe_load((work / 'bridge.yaml').read_text())
-            params = yaml.safe_load((work / 'nav2.yaml').read_text())
+            self.assertFalse((work / 'nav2.yaml').exists())
+            params = navigation_parameters(HOUSE / 'maps/home2.yaml')
 
         channels = {item['ros_topic_name']: item for item in bridge}
         self.assertIsNotNone(world.find("model[@name='evaluation_camera']"))
@@ -81,7 +83,7 @@ class SimulationInputs(unittest.TestCase):
         )
 
     def test_nav_profile_covers_the_launched_stack(self):
-        params = house_parameters(HOUSE)
+        params = navigation_parameters(HOUSE / 'maps/home2.yaml')
         self.assertEqual(
             set(params),
             {
@@ -101,14 +103,14 @@ class SimulationInputs(unittest.TestCase):
 
     def test_profiles_cannot_override_each_other(self):
         with patch(
-            'namuhx_a1_gazebo.agent.nav2.navigation.config.PROFILES', (LOCALIZATION, LOCALIZATION)
+            'navigation_manager.config.PROFILES', (LOCALIZATION, LOCALIZATION)
         ):
             with self.assertRaisesRegex(ValueError, 'Duplicate Nav2 nodes.*amcl'):
-                house_parameters(HOUSE)
+                navigation_parameters(HOUSE / 'maps/home2.yaml')
 
     def test_small_house_localization(self):
         house = HOUSE
-        params = house_parameters(house)
+        params = navigation_parameters(house / 'maps/home2.yaml')
         path = Path(params['map_server']['ros__parameters']['yaml_filename'])
         self.assertEqual(path, house / 'maps/home2.yaml')
         self.assertTrue((path.parent / yaml.safe_load(path.read_text())['image']).is_file())
@@ -123,7 +125,7 @@ class SimulationInputs(unittest.TestCase):
         self.assertTrue(amcl['tf_broadcast'])
 
     def test_obstacle_sources(self):
-        params = house_parameters(HOUSE)
+        params = navigation_parameters(HOUSE / 'maps/home2.yaml')
         monitor = params['collision_monitor']['ros__parameters']
         self.assertEqual(monitor['observation_sources'], list(SCAN_TOPICS))
         for side, topic in SCAN_TOPICS.items():
@@ -142,7 +144,7 @@ class SimulationInputs(unittest.TestCase):
                     self.assertTrue(layer[side]['clearing'])
 
     def test_navigation_profile(self):
-        params = house_parameters(HOUSE)
+        params = navigation_parameters(HOUSE / 'maps/home2.yaml')
         planner = params['planner_server']['ros__parameters']['GridBased']
         self.assertEqual(planner['plugin'], 'nav2_navfn_planner::NavfnPlanner')
         self.assertTrue(planner['use_astar'])
@@ -156,14 +158,14 @@ class SimulationInputs(unittest.TestCase):
 
     def test_visualization_does_not_retune_control(self):
         house = HOUSE
-        expected = house_parameters(house)
+        expected = navigation_parameters(house / 'maps/home2.yaml')
         follow = expected['controller_server']['ros__parameters']['FollowPath']
         self.assertFalse(follow['visualize'])
         follow.update(
             visualize=True, TrajectoryVisualizer={'trajectory_step': 100, 'time_step': 8}
         )
         with tempfile.TemporaryDirectory() as folder:
-            build_nav_params(Path(folder), house, mppi_traces=True)
+            build_nav_params(Path(folder), house / 'maps/home2.yaml', mppi_traces=True)
             self.assertEqual(yaml.safe_load((Path(folder) / 'nav2.yaml').read_text()), expected)
 
     def test_portable_map_and_run_overrides(self):
@@ -178,7 +180,7 @@ class SimulationInputs(unittest.TestCase):
             maps = house / 'maps'
             maps.mkdir(parents=True)
             (maps / 'home2.yaml').write_bytes((HOUSE / 'maps/home2.yaml').read_bytes())
-            build_nav_params(work, house, nav_server_timeout_ms=350)
+            build_nav_params(work, house / 'maps/home2.yaml', nav_server_timeout_ms=350)
             custom = yaml.safe_load((work / 'nav2.yaml').read_text())
             self.assertEqual(
                 custom['map_server']['ros__parameters']['yaml_filename'],
@@ -188,7 +190,7 @@ class SimulationInputs(unittest.TestCase):
                 custom['bt_navigator']['ros__parameters']['default_server_timeout'], 350
             )
         self.assertEqual({path: path.read_bytes() for path in PROFILES}, baseline)
-        default = house_parameters(HOUSE)
+        default = navigation_parameters(HOUSE / 'maps/home2.yaml')
         self.assertEqual(default['bt_navigator']['ros__parameters']['default_server_timeout'], 250)
 
     def test_harmonic_robot_inputs(self):

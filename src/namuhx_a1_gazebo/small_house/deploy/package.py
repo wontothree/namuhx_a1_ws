@@ -30,10 +30,23 @@ def checked_file(name, root):
 
 def sources():
     # Package only the allowlisted module files and support resources.
-    roots = {'small_house': ROOT, 'namuhx_a1_gazebo': PACKAGE}
+    from ament_index_python.packages import get_package_share_path
+    import a1_visualization
+    import navigation_manager
+
+    roots = {
+        'small_house': ROOT,
+        'namuhx_a1_gazebo': PACKAGE,
+        'a1_visualization': Path(a1_visualization.__file__).resolve().parent,
+        'navigation_manager': get_package_share_path('navigation_manager').resolve(),
+    }
+    nav_module = Path(navigation_manager.__file__).resolve().parent
     for name in MANIFEST.read_text(encoding='utf-8').splitlines():
         prefix, relative = name.split('/', 1)
-        yield name, checked_file(relative, roots[prefix])
+        if prefix == 'navigation_manager' and relative.startswith('navigation_manager/'):
+            yield name, checked_file(relative.split('/', 1)[1], nav_module)
+        else:
+            yield name, checked_file(relative, roots[prefix])
 
     # Reuse the workspace model. Only the portable archive needs its own copy.
     model = robot_directory()
